@@ -623,7 +623,7 @@ export default function App() {
             {/* 8 Exercises Grid */}
             <div className="wood-panel w-full rounded-3xl p-5 sm:p-7 bg-opacity-95 shadow-2xl border-4 border-amber-900">
               <p className="text-center text-amber-950 font-black text-sm sm:text-base mb-5">
-                請選擇你要進行的練習（每份 8-10 題，全真模擬喇沙小學小四評估題型）：
+                請選擇你要進行的練習（每份 {currentStage.exercises[1]?.length || 10} 題，全真模擬喇沙小學小四評估題型）：
               </p>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">

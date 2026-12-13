@@ -189,13 +189,19 @@ export const SecretRechargeModal: React.FC<SecretRechargeModalProps> = ({
     });
 
     const totalExercises = EXERCISE_SETS.length * 8;
+    const totalQuestions = EXERCISE_SETS.reduce(
+      (sum, set) =>
+        sum +
+        Object.values(set.exercises).reduce((exSum, qs) => exSum + qs.length, 0),
+      0
+    );
     applyCharge(
       p => ({
         ...p,
         stageStars: { ...p.stageStars, ...maxStarsMap },
         stageScores: { ...p.stageScores, ...maxScoresMap },
-        totalQuestionsAnswered: p.totalQuestionsAnswered + totalExercises * 10,
-        totalCorrect: p.totalCorrect + totalExercises * 10,
+        totalQuestionsAnswered: p.totalQuestionsAnswered + totalQuestions,
+        totalCorrect: p.totalCorrect + totalQuestions,
         highestStreak: Math.max(p.highestStreak, 32)
       }),
       `全 ${EXERCISE_SETS.length} 關卡共 ${totalExercises} 份練習全數解鎖滿星 ★★★ 評價！`
