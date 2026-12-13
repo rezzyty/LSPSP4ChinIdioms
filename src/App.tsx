@@ -475,17 +475,21 @@ export default function App() {
 
             {/* Stage Selector Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 w-full max-w-3xl mb-8">
-              {EXERCISE_SETS.map(stage => {
+              {EXERCISE_SETS.map((stage, idx) => {
                 // Calculate stars earned in this stage
                 const stageStars = Object.entries(activeProfile.stageStars)
                   .filter(([k]) => k.startsWith(`stage${stage.id}_`))
                   .reduce((acc, [, val]) => acc + val, 0);
 
+                const isLastOdd = EXERCISE_SETS.length % 2 === 1 && idx === EXERCISE_SETS.length - 1;
+
                 return (
                   <button
                     key={stage.id}
                     onClick={() => handleStartStage(stage.id)}
-                    className="group relative wood-panel rounded-3xl p-5 sm:p-6 flex flex-col justify-between hover:scale-[1.02] active:scale-95 transition-all text-left shadow-2xl cursor-pointer border-4 border-amber-900"
+                    className={`group relative wood-panel rounded-3xl p-5 sm:p-6 flex flex-col justify-between hover:scale-[1.02] active:scale-95 transition-all text-left shadow-2xl cursor-pointer border-4 border-amber-900 ${
+                      isLastOdd ? 'sm:col-span-2' : ''
+                    }`}
                   >
                     <div>
                       <div className="flex items-center justify-between mb-2">

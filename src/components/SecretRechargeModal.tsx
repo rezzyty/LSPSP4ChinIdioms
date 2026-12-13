@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import { UserProfile } from '../types';
 import { BIRD_CHARACTERS, HAT_ACCESSORIES } from '../data/characters';
 import { GAME_BACKGROUNDS } from '../data/backgrounds';
+import { EXERCISE_SETS } from '../data/idiomData';
 import { BirdAvatar } from './BirdSvg';
 import { sound } from '../utils/audio';
 import {
@@ -174,29 +175,30 @@ export const SecretRechargeModal: React.FC<SecretRechargeModalProps> = ({
     );
   };
 
-  // 6. Max All 3-Stars across all 32 exercises
+  // 6. Max All 3-Stars across all exercises
   const handleMaxAllStars = () => {
     const maxStarsMap: Record<string, number> = {};
     const maxScoresMap: Record<string, number> = {};
 
-    for (let stage = 1; stage <= 4; stage++) {
+    EXERCISE_SETS.forEach(set => {
       for (let ex = 1; ex <= 8; ex++) {
-        const key = `stage${stage}_ex${ex}`;
+        const key = `stage${set.id}_ex${ex}`;
         maxStarsMap[key] = 3;
         maxScoresMap[key] = 100;
       }
-    }
+    });
 
+    const totalExercises = EXERCISE_SETS.length * 8;
     applyCharge(
       p => ({
         ...p,
         stageStars: { ...p.stageStars, ...maxStarsMap },
         stageScores: { ...p.stageScores, ...maxScoresMap },
-        totalQuestionsAnswered: p.totalQuestionsAnswered + 320,
-        totalCorrect: p.totalCorrect + 320,
+        totalQuestionsAnswered: p.totalQuestionsAnswered + totalExercises * 10,
+        totalCorrect: p.totalCorrect + totalExercises * 10,
         highestStreak: Math.max(p.highestStreak, 32)
       }),
-      '全 4 關卡共 32 份練習全數解鎖滿星 ★★★ 評價！'
+      `全 ${EXERCISE_SETS.length} 關卡共 ${totalExercises} 份練習全數解鎖滿星 ★★★ 評價！`
     );
   };
 
@@ -469,7 +471,7 @@ export const SecretRechargeModal: React.FC<SecretRechargeModalProps> = ({
                 className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 text-white font-black text-xs shadow cursor-pointer active:scale-95 flex items-center justify-center gap-1.5"
               >
                 <Star className="w-3.5 h-3.5 text-yellow-300 fill-yellow-300" />
-                <span>全 32 份練習解鎖滿星 ★★★</span>
+                <span>全 {EXERCISE_SETS.length * 8} 份練習解鎖滿星 ★★★</span>
               </button>
             </div>
 

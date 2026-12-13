@@ -93,12 +93,13 @@ export const IdiomBookModal: React.FC<IdiomBookModalProps> = ({ isOpen, onClose 
 
           {/* Stage buttons */}
           {!searchQuery && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
               {[
                 { id: 1, label: '關卡一 P.13-17' },
                 { id: 2, label: '關卡二 P.25-28' },
                 { id: 3, label: '關卡三 P.4-8' },
-                { id: 4, label: '關卡四 P.9-12' }
+                { id: 4, label: '關卡四 P.9-12' },
+                { id: 5, label: '關卡五 P.29-32' }
               ].map(s => (
                 <button
                   key={s.id}
