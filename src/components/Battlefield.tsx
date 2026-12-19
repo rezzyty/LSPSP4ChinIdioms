@@ -13,6 +13,7 @@ interface BattlefieldProps {
   isGoldenSlingActive?: boolean;
   isSpeedActive?: boolean;
   comboStreak: number;
+  allowPlay?: boolean;
 }
 
 export const Battlefield: React.FC<BattlefieldProps> = ({
@@ -24,17 +25,18 @@ export const Battlefield: React.FC<BattlefieldProps> = ({
   isFail,
   isGoldenSlingActive = false,
   isSpeedActive = false,
-  comboStreak
+  comboStreak,
+  allowPlay = false
 }) => {
   const currentBg = GAME_BACKGROUNDS.find(b => b.id === backgroundId) || GAME_BACKGROUNDS[0];
 
-  // Slingshot drag interactive simulation (for iPad Pro touch & desktop mouse)
+  // Slingshot drag interactive simulation (disabled during exercises until 1 exercise is completed)
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const handlePointerDown = (e: React.PointerEvent) => {
-    if (isLaunching) return;
+    if (!allowPlay || isLaunching) return;
     setIsDragging(true);
     sound.playSlingStretch();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -150,7 +152,9 @@ export const Battlefield: React.FC<BattlefieldProps> = ({
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
-            className={`absolute z-20 cursor-grab active:cursor-grabbing touch-none transition-transform ${
+            className={`absolute z-20 touch-none transition-transform ${
+              allowPlay ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
+            } ${
               isLaunching
                 ? 'transition-all duration-500 ease-out pointer-events-none'
                 : isFail
@@ -171,10 +175,16 @@ export const Battlefield: React.FC<BattlefieldProps> = ({
           >
             <BirdAvatar birdId={birdId} hatId={hatId} className="w-full h-full drop-shadow-2xl" />
 
-            {/* Pull prompt if not dragging */}
+            {/* Pull prompt or locked study notice */}
             {!isDragging && !isLaunching && !isFail && (
-              <div className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap bg-black/60 text-white text-[10px] font-black px-2 py-0.5 rounded-full pointer-events-none border border-amber-400">
-                可觸控拉彈弓
+              <div
+                className={`absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] sm:text-[11px] font-black px-2.5 py-0.5 rounded-full pointer-events-none border shadow ${
+                  allowPlay
+                    ? 'bg-black/60 text-white border-amber-400'
+                    : 'bg-stone-900/85 text-amber-200 border-amber-500/80'
+                }`}
+              >
+                {allowPlay ? '可觸控拉彈弓' : '🔒 完成練習解鎖遊玩'}
               </div>
             )}
           </div>

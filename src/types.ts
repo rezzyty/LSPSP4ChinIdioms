@@ -32,6 +32,8 @@ export interface UserProfile {
   totalCorrect: number;
   highestStreak: number;
   lastPlayedAt: number;
+  playPasses: number;
+  exercisesCompleted: number;
 }
 
 export interface IdiomDefinition {

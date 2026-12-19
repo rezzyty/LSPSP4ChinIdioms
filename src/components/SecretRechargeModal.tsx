@@ -154,7 +154,18 @@ export const SecretRechargeModal: React.FC<SecretRechargeModalProps> = ({
           magnet: (p.powerUps.magnet || 0) + 50
         }
       }),
-      '所有戰鬥武器及加速道具各 +50 個充能完畢！'
+      '所有戰鬥武器各 +50 個充能完畢！'
+    );
+  };
+
+  // 4b. Grant Play Passes
+  const handleAddPlayPasses = (count: number) => {
+    applyCharge(
+      p => ({
+        ...p,
+        playPasses: (p.playPasses || 0) + count
+      }),
+      `已為目標帳號增加 +${count} 張彈弓遊玩券！`
     );
   };
 
@@ -478,6 +489,13 @@ export const SecretRechargeModal: React.FC<SecretRechargeModalProps> = ({
               >
                 <Star className="w-3.5 h-3.5 text-yellow-300 fill-yellow-300" />
                 <span>全 {EXERCISE_SETS.length * 8} 份練習解鎖滿星 ★★★</span>
+              </button>
+
+              <button
+                onClick={() => handleAddPlayPasses(5)}
+                className="sm:col-span-2 py-2.5 px-3 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-700 hover:from-sky-500 text-white font-black text-xs shadow cursor-pointer active:scale-95 flex items-center justify-center gap-1.5"
+              >
+                <span>🎮 增加 +5 張彈弓遊玩券（免做練習測試用）</span>
               </button>
             </div>
 

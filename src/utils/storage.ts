@@ -38,7 +38,9 @@ const createDefaultProfile = (
   totalQuestionsAnswered: 0,
   totalCorrect: 0,
   highestStreak: 0,
-  lastPlayedAt: Date.now()
+  lastPlayedAt: Date.now(),
+  playPasses: 0,
+  exercisesCompleted: 0
 });
 
 export const INITIAL_PROFILES: Record<string, UserProfile> = {
@@ -52,11 +54,22 @@ export const getStoredProfiles = (): Record<string, UserProfile> => {
     const raw = localStorage.getItem(STORAGE_PROFILES_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      // Ensure all 3 default keys exist
-      return {
+      // Ensure all 3 default keys exist and migrate newly added numeric fields
+      const merged: Record<string, UserProfile> = {
         ...INITIAL_PROFILES,
         ...parsed
       };
+      Object.keys(merged).forEach(key => {
+        const p = merged[key];
+        const fallback = INITIAL_PROFILES[key] || INITIAL_PROFILES.others;
+        merged[key] = {
+          ...fallback,
+          ...p,
+          playPasses: typeof p.playPasses === 'number' ? p.playPasses : 0,
+          exercisesCompleted: typeof p.exercisesCompleted === 'number' ? p.exercisesCompleted : 0
+        };
+      });
+      return merged;
     }
   } catch (err) {
     console.warn('Failed to load profiles from localStorage', err);

@@ -28,6 +28,7 @@ import { Battlefield } from './components/Battlefield';
 import { WeaponsBar } from './components/WeaponsBar';
 import { AdminModal } from './components/AdminModal';
 import { SecretRechargeModal } from './components/SecretRechargeModal';
+import { SlingshotPlayMode, PlayRoundResult } from './components/SlingshotPlayMode';
 
 import {
   Star,
@@ -42,7 +43,9 @@ import {
   CheckCircle2,
   XCircle,
   HelpCircle,
-  ChevronLeft
+  ChevronLeft,
+  Lock,
+  Gamepad2
 } from 'lucide-react';
 
 interface AnswerReviewItem {
@@ -62,9 +65,10 @@ export default function App() {
   const [isMuted, setIsMuted] = useState<boolean>(() => sound.isMuted());
 
   // Navigation Screens
-  const [currentScreen, setCurrentScreen] = useState<'home' | 'exercise-select' | 'game' | 'result'>('home');
+  const [currentScreen, setCurrentScreen] = useState<'home' | 'exercise-select' | 'game' | 'result' | 'play'>('home');
   const [selectedStageId, setSelectedStageId] = useState<number>(1);
   const [selectedExerciseIndex, setSelectedExerciseIndex] = useState<number>(1);
+  const [playLockMessage, setPlayLockMessage] = useState<string | null>(null);
 
   // Active Game State
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -167,8 +171,65 @@ export default function App() {
   // Start a Stage
   const handleStartStage = (stageId: number) => {
     sound.playCoin();
+    setPlayLockMessage(null);
     setSelectedStageId(stageId);
     setCurrentScreen('exercise-select');
+  };
+
+  // Enter Slingshot Play Mode (only allowed if at least 1 play pass earned by completing 1 exercise)
+  const handleEnterPlayMode = () => {
+    const passes = activeProfile.playPasses || 0;
+    if (passes <= 0) {
+      sound.playWrong();
+      setPlayLockMessage('請先完成至少 1 份成語練習，才能解鎖憤怒鳥彈弓遊玩模式！');
+      return;
+    }
+    sound.playPowerUp();
+    setPlayLockMessage(null);
+    setProfiles(prev => {
+      const current = prev[activeId] || prev.melaine;
+      return {
+        ...prev,
+        [activeId]: {
+          ...current,
+          playPasses: Math.max(0, (current.playPasses || 0) - 1),
+          lastPlayedAt: Date.now()
+        }
+      };
+    });
+    setCurrentScreen('play');
+  };
+
+  // Consume 1 pass when starting another round from inside Play Mode
+  const handlePlayAnotherRound = () => {
+    setProfiles(prev => {
+      const current = prev[activeId] || prev.melaine;
+      return {
+        ...prev,
+        [activeId]: {
+          ...current,
+          playPasses: Math.max(0, (current.playPasses || 0) - 1),
+          lastPlayedAt: Date.now()
+        }
+      };
+    });
+  };
+
+  // Award rewards from finishing a Play Mode round
+  const handleFinishPlayRound = (result: PlayRoundResult) => {
+    setProfiles(prev => {
+      const current = prev[activeId] || prev.melaine;
+      return {
+        ...prev,
+        [activeId]: {
+          ...current,
+          coins: current.coins + result.coinsEarned,
+          gems: current.gems + result.gemsEarned,
+          leaves: current.leaves + result.leavesEarned,
+          lastPlayedAt: Date.now()
+        }
+      };
+    });
   };
 
   // Start an Exercise
@@ -346,9 +407,12 @@ export default function App() {
   // Finish Exercise & Compute Rewards
   const finishExercise = () => {
     const totalQ = questions.length;
-    // Calculate stars
-    const correctCount = userAnswers.filter(a => a.isCorrect).length + (selectedOption === questions[currentQIndex]?.a ? 1 : 0);
-    const pct = correctCount / totalQ;
+    // Avoid double-counting the last question when userAnswers already recorded it
+    const alreadyRecordedLast = userAnswers.length >= totalQ;
+    const correctCount =
+      userAnswers.filter(a => a.isCorrect).length +
+      (!alreadyRecordedLast && selectedOption === questions[currentQIndex]?.a ? 1 : 0);
+    const pct = totalQ > 0 ? correctCount / totalQ : 0;
 
     let earnedStars = 1;
     if (pct === 1) earnedStars = 3;
@@ -394,6 +458,7 @@ export default function App() {
       ? [...activeProfile.unlockedBirds, newlyUnlockedBird]
       : activeProfile.unlockedBirds;
 
+    // Unlock +1 Play Mode pass upon completing 1 full exercise!
     updateCurrentProfile({
       ...activeProfile,
       coins: activeProfile.coins + coinsEarned,
@@ -401,6 +466,9 @@ export default function App() {
       pearls: activeProfile.pearls + pearlsEarned,
       leaves: activeProfile.leaves + leavesEarned,
       unlockedBirds: updatedUnlockedBirds,
+      playPasses: (activeProfile.playPasses || 0) + 1,
+      exercisesCompleted: (activeProfile.exercisesCompleted || 0) + 1,
+      lastPlayedAt: Date.now(),
       stageScores: {
         ...activeProfile.stageScores,
         [stageKey]: Math.max(previousScore, score)
@@ -469,8 +537,76 @@ export default function App() {
                 </span>
               </div>
               <p className="mt-3 text-xs sm:text-base font-bold text-amber-100 bg-stone-900/60 px-4 py-1 rounded-full border border-amber-600/60 backdrop-blur-sm">
-                專為香港小學四年級（喇沙精選成語）設計 • iPad Pro 13 吋觸控大字優化
+                專為香港小學四年級（喇沙精選成語）設計 • 完成 1 份練習即可解鎖遊玩模式
               </p>
+            </div>
+
+            {/* Play Mode Gate Card */}
+            <div className="w-full max-w-3xl mb-6">
+              {(activeProfile.playPasses || 0) > 0 ? (
+                <button
+                  onClick={handleEnterPlayMode}
+                  className="w-full rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-emerald-600 via-green-500 to-teal-600 border-4 border-yellow-300 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-4 hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer text-left"
+                >
+                  <div className="flex items-center gap-3 sm:gap-4">
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-yellow-300 flex items-center justify-center shadow-inner border-2 border-amber-700 shrink-0">
+                      <Gamepad2 className="w-8 h-8 sm:w-9 sm:h-9 text-stone-950" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="angry-font text-xl sm:text-2xl text-white drop-shadow">
+                          憤怒鳥彈弓遊玩模式
+                        </h3>
+                        <span className="px-2.5 py-0.5 rounded-full bg-yellow-300 text-stone-950 font-black text-xs shadow">
+                          已解鎖 {activeProfile.playPasses} 次
+                        </span>
+                      </div>
+                      <p className="text-emerald-50 text-xs sm:text-sm font-bold mt-0.5">
+                        你已完成練習並獲得遊玩券！拉動彈弓轟垮綠豬要塞贏取金幣與寶石！
+                      </p>
+                    </div>
+                  </div>
+                  <div className="px-5 py-2.5 rounded-2xl bg-yellow-400 hover:bg-yellow-300 text-stone-950 font-black text-sm sm:text-base shadow-lg flex items-center gap-1.5 shrink-0 border-2 border-amber-800">
+                    <Play className="w-5 h-5 fill-stone-950" />
+                    <span>立即遊玩</span>
+                  </div>
+                </button>
+              ) : (
+                <div className="w-full rounded-3xl p-4 sm:p-5 bg-stone-900/80 border-4 border-stone-600 shadow-2xl flex flex-col gap-3">
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div className="flex items-center gap-3 sm:gap-4">
+                      <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-stone-800 flex items-center justify-center border-2 border-stone-500 shrink-0">
+                        <Lock className="w-7 h-7 sm:w-8 sm:h-8 text-amber-400" />
+                      </div>
+                      <div className="text-center sm:text-left">
+                        <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
+                          <h3 className="angry-font text-xl sm:text-2xl text-stone-200">
+                            憤怒鳥彈弓遊玩模式
+                          </h3>
+                          <span className="px-2.5 py-0.5 rounded-full bg-amber-900/90 text-amber-200 border border-amber-600 font-black text-xs">
+                            已鎖定
+                          </span>
+                        </div>
+                        <p className="text-stone-300 text-xs sm:text-sm font-bold mt-0.5">
+                          請先完成 <span className="text-yellow-300">1 份成語練習</span> 即可解鎖 1 次彈弓遊戲！（目前已完成 {activeProfile.exercisesCompleted || 0} 份）
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={handleEnterPlayMode}
+                      className="px-5 py-2.5 rounded-2xl bg-stone-700 hover:bg-stone-600 text-stone-200 font-black text-xs sm:text-sm border-2 border-stone-500 flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    >
+                      <Lock className="w-4 h-4 text-amber-300" />
+                      <span>尚未解鎖</span>
+                    </button>
+                  </div>
+                  {playLockMessage && (
+                    <div className="px-4 py-2 rounded-xl bg-amber-950/90 border border-amber-500 text-amber-200 text-xs sm:text-sm font-black text-center">
+                      {playLockMessage}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Stage Selector Grid */}
@@ -708,7 +844,7 @@ export default function App() {
               </div>
             </div>
 
-            {/* Battlefield Screen with interactive Slingshot & Pig */}
+            {/* Battlefield Screen (slingshot dragging locked until 1 exercise is completed) */}
             <div className="w-full mb-4">
               <Battlefield
                 birdId={activeProfile.equippedBird}
@@ -720,6 +856,7 @@ export default function App() {
                 isGoldenSlingActive={activeEffects.goldenSling}
                 isSpeedActive={activeEffects.speedWing}
                 comboStreak={streak}
+                allowPlay={false}
               />
             </div>
 
@@ -905,6 +1042,31 @@ export default function App() {
                 </div>
               )}
 
+              {/* Unlocked Play Mode Pass Banner */}
+              <div className="w-full mt-5 p-4 rounded-2xl bg-gradient-to-r from-emerald-600 via-green-600 to-teal-600 border-2 border-yellow-300 text-white shadow-xl flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div className="flex items-center gap-3 text-left">
+                  <div className="w-11 h-11 rounded-xl bg-yellow-300 flex items-center justify-center shrink-0">
+                    <Gamepad2 className="w-6 h-6 text-stone-950" />
+                  </div>
+                  <div>
+                    <div className="font-black text-base sm:text-lg text-yellow-200">
+                      🎉 已獲得 +1 張彈弓遊玩券！
+                    </div>
+                    <div className="text-xs sm:text-sm text-emerald-50 font-bold">
+                      目前擁有 {activeProfile.playPasses || 0} 次遊玩機會，可以開始玩憤怒鳥啦！
+                    </div>
+                  </div>
+                </div>
+                <button
+                  onClick={handleEnterPlayMode}
+                  className="btn-game px-5 py-2.5 rounded-full text-stone-950 font-black text-sm sm:text-base flex items-center gap-1.5 cursor-pointer shadow-lg shrink-0"
+                  style={{ background: 'linear-gradient(to bottom, #fde047, #f59e0b)', borderColor: '#78350f' }}
+                >
+                  <Play className="w-4 h-4 fill-stone-950" />
+                  <span>立即開始遊玩</span>
+                </button>
+              </div>
+
               {/* Action Buttons */}
               <div className="flex flex-wrap justify-center gap-3 mt-6">
                 <button
@@ -977,6 +1139,20 @@ export default function App() {
               </div>
             </div>
           </div>
+        )}
+
+        {/* ================= 5. PLAY MODE (UNLOCKED AFTER 1 EXERCISE) ================= */}
+        {currentScreen === 'play' && (
+          <SlingshotPlayMode
+            birdId={activeProfile.equippedBird}
+            hatId={activeProfile.equippedHat}
+            backgroundId={activeProfile.activeBackground}
+            remainingPasses={activeProfile.playPasses || 0}
+            onFinishRound={handleFinishPlayRound}
+            onPlayAgain={handlePlayAnotherRound}
+            onExit={() => setCurrentScreen('home')}
+            onGoToExercises={() => setCurrentScreen('home')}
+          />
         )}
       </main>
 
