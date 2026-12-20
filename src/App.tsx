@@ -6,7 +6,7 @@ import {
   Question,
   PowerUpInventory
 } from './types';
-import { EXERCISE_SETS } from './data/idiomData';
+import { EXERCISE_SETS, IDIOM_GLOSSARY } from './data/idiomData';
 import { GAME_BACKGROUNDS } from './data/backgrounds';
 import { BIRD_CHARACTERS } from './data/characters';
 import {
@@ -29,6 +29,7 @@ import { WeaponsBar } from './components/WeaponsBar';
 import { AdminModal } from './components/AdminModal';
 import { SecretRechargeModal } from './components/SecretRechargeModal';
 import { SlingshotPlayMode, PlayRoundResult } from './components/SlingshotPlayMode';
+import { MatchingGame, MatchingMode, MatchingResultPayload } from './components/MatchingGame';
 
 import {
   Star,
@@ -45,7 +46,8 @@ import {
   HelpCircle,
   ChevronLeft,
   Lock,
-  Gamepad2
+  Gamepad2,
+  Puzzle
 } from 'lucide-react';
 
 interface AnswerReviewItem {
@@ -65,9 +67,10 @@ export default function App() {
   const [isMuted, setIsMuted] = useState<boolean>(() => sound.isMuted());
 
   // Navigation Screens
-  const [currentScreen, setCurrentScreen] = useState<'home' | 'exercise-select' | 'game' | 'result' | 'play'>('home');
+  const [currentScreen, setCurrentScreen] = useState<'home' | 'exercise-select' | 'game' | 'result' | 'play' | 'matching'>('home');
   const [selectedStageId, setSelectedStageId] = useState<number>(1);
   const [selectedExerciseIndex, setSelectedExerciseIndex] = useState<number>(1);
+  const [matchingMode, setMatchingMode] = useState<MatchingMode>('meaning');
   const [playLockMessage, setPlayLockMessage] = useState<string | null>(null);
 
   // Active Game State
@@ -227,6 +230,47 @@ export default function App() {
           gems: current.gems + result.gemsEarned,
           leaves: current.leaves + result.leavesEarned,
           lastPlayedAt: Date.now()
+        }
+      };
+    });
+  };
+
+  // Start a Matching Exercise
+  const handleStartMatching = (mode: MatchingMode) => {
+    sound.playPowerUp();
+    setMatchingMode(mode);
+    setCurrentScreen('matching');
+  };
+
+  // Complete a Matching Exercise & Award Rewards + 1 Play Pass
+  const handleCompleteMatching = (result: MatchingResultPayload) => {
+    const stageKey = `stage${result.stageId}_match_${result.mode}`;
+    setProfiles(prev => {
+      const current = prev[activeId] || prev.melaine;
+      const prevScore = current.stageScores[stageKey] || 0;
+      const prevStars = current.stageStars[stageKey] || 0;
+      return {
+        ...prev,
+        [activeId]: {
+          ...current,
+          coins: current.coins + result.coinsEarned,
+          gems: current.gems + result.gemsEarned,
+          pearls: current.pearls + result.pearlsEarned,
+          leaves: current.leaves + result.leavesEarned,
+          playPasses: (current.playPasses || 0) + 1,
+          exercisesCompleted: (current.exercisesCompleted || 0) + 1,
+          totalQuestionsAnswered: current.totalQuestionsAnswered + result.totalPairs + result.mistakes,
+          totalCorrect: current.totalCorrect + result.correctMatches,
+          highestStreak: Math.max(current.highestStreak, result.highestStreak),
+          lastPlayedAt: Date.now(),
+          stageScores: {
+            ...current.stageScores,
+            [stageKey]: Math.max(prevScore, result.score)
+          },
+          stageStars: {
+            ...current.stageStars,
+            [stageKey]: Math.max(prevStars, result.stars)
+          }
         }
       };
     });
@@ -638,7 +682,7 @@ export default function App() {
                       </div>
 
                       <p className="text-stone-800 font-black text-sm mb-3">
-                        {stage.subtitle} (共 8 份密集練習)
+                        {stage.subtitle}（8 份填充 + 2 份配對）
                       </p>
 
                       {/* Sample idioms pills */}
@@ -661,7 +705,7 @@ export default function App() {
                     <div className="flex items-center justify-between pt-3 border-t-2 border-amber-800/40">
                       <div className="flex items-center gap-1 text-yellow-800 font-bold text-xs sm:text-sm">
                         <Star className="w-4 h-4 fill-yellow-500 text-yellow-600" />
-                        <span>已獲 {stageStars} / 24 星</span>
+                        <span>已獲 {stageStars} / 30 星</span>
                       </div>
 
                       <div className="px-4 py-2 rounded-xl bg-gradient-to-b from-green-500 to-green-700 text-white font-black text-xs sm:text-sm shadow-md flex items-center gap-1 group-hover:from-green-400">
@@ -756,10 +800,10 @@ export default function App() {
               ))}
             </div>
 
-            {/* 8 Exercises Grid */}
-            <div className="wood-panel w-full rounded-3xl p-5 sm:p-7 bg-opacity-95 shadow-2xl border-4 border-amber-900">
+            {/* 8 Fill-in Exercises Grid */}
+            <div className="wood-panel w-full rounded-3xl p-5 sm:p-7 bg-opacity-95 shadow-2xl border-4 border-amber-900 mb-5">
               <p className="text-center text-amber-950 font-black text-sm sm:text-base mb-5">
-                請選擇你要進行的練習（每份 {currentStage.exercises[1]?.length || 10} 題，全真模擬喇沙小學小四評估題型）：
+                📝 填充練習（每份 {currentStage.exercises[1]?.length || 10} 題，完成 1 份即可獲得 1 張彈弓遊玩券）：
               </p>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
@@ -801,6 +845,84 @@ export default function App() {
                             最高 {highScore} 分
                           </span>
                         )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Matching Exercises Section */}
+            <div className="wood-panel w-full rounded-3xl p-5 sm:p-7 bg-opacity-95 shadow-2xl border-4 border-cyan-900">
+              <p className="text-center text-amber-950 font-black text-sm sm:text-base mb-4 flex items-center justify-center gap-2">
+                <Puzzle className="w-5 h-5 text-cyan-800" />
+                <span>配對練習（共 {(IDIOM_GLOSSARY[currentStage.id] || []).length} 組配對，完成亦可獲得 1 張彈弓遊玩券！）：</span>
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {(
+                  [
+                    {
+                      mode: 'meaning' as MatchingMode,
+                      title: '配對練習 A：成語 × 解釋',
+                      desc: '將成語與正確的意思解釋配對，打穩詞義基礎。',
+                      gradient: 'linear-gradient(to bottom, #0284c7, #0369a1)',
+                      border: '#0c4a6e'
+                    },
+                    {
+                      mode: 'example' as MatchingMode,
+                      title: '配對練習 B：成語 × 例句',
+                      desc: '將成語配對至最適合填入空格的句子，提升應試能力。',
+                      gradient: 'linear-gradient(to bottom, #0d9488, #0f766e)',
+                      border: '#134e4a'
+                    }
+                  ]
+                ).map(item => {
+                  const stageKey = `stage${currentStage.id}_match_${item.mode}`;
+                  const stars = activeProfile.stageStars[stageKey] || 0;
+                  const highScore = activeProfile.stageScores[stageKey] || 0;
+                  const pairCount = (IDIOM_GLOSSARY[currentStage.id] || []).length;
+
+                  return (
+                    <button
+                      key={item.mode}
+                      onClick={() => handleStartMatching(item.mode)}
+                      className="btn-game rounded-2xl p-5 text-left flex flex-col justify-between gap-3 cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-all text-white shadow-xl"
+                      style={{ background: item.gradient, borderColor: item.border }}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="angry-font text-lg sm:text-xl text-yellow-200">
+                            {item.title}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-black/30 text-white text-xs font-bold font-mono shrink-0">
+                            {pairCount} 組
+                          </span>
+                        </div>
+                        <p className="text-xs sm:text-sm text-cyan-50 font-bold leading-snug">
+                          {item.desc}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2 border-t border-white/25">
+                        <div className="flex items-center gap-0.5">
+                          {[1, 2, 3].map(s => (
+                            <Star
+                              key={s}
+                              className={`w-4 h-4 ${
+                                s <= stars ? 'fill-yellow-300 text-yellow-500' : 'text-white/30'
+                              }`}
+                            />
+                          ))}
+                          {highScore > 0 && (
+                            <span className="ml-2 text-xs text-yellow-200 font-mono font-bold">
+                              最高 {highScore} 分
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-xs sm:text-sm font-black flex items-center gap-1 text-yellow-200">
+                          開始配對 <ArrowRight className="w-4 h-4" />
+                        </span>
                       </div>
                     </button>
                   );
@@ -1139,6 +1261,23 @@ export default function App() {
               </div>
             </div>
           </div>
+        )}
+
+        {/* ================= 6. MATCHING EXERCISE SCREEN ================= */}
+        {currentScreen === 'matching' && (
+          <MatchingGame
+            stageId={currentStage.id}
+            stageTitle={currentStage.title}
+            stageRange={currentStage.range}
+            idioms={IDIOM_GLOSSARY[currentStage.id] || []}
+            mode={matchingMode}
+            equippedBird={activeProfile.equippedBird}
+            equippedHat={activeProfile.equippedHat}
+            playPassesAfterComplete={activeProfile.playPasses || 0}
+            onComplete={handleCompleteMatching}
+            onPlayNow={handleEnterPlayMode}
+            onBackToMenu={() => setCurrentScreen('exercise-select')}
+          />
         )}
 
         {/* ================= 5. PLAY MODE (UNLOCKED AFTER 1 EXERCISE) ================= */}
